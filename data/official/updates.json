@@ -1,8 +1,13 @@
 {
-  "checked_at": "2026-11-21T00:09:06.574676+00:00",
+  "checked_at": "2026-11-21T23:33:31.361014+00:00",
   "status": "success",
-  "indexed_publications": 197,
+  "indexed_publications": 198,
   "pending_review": [
+    {
+      "source_post_id": 5535,
+      "publication_date": "2026-11-21",
+      "source_url": "https://bhopal.mppolice.gov.in/%e0%a4%a8%e0%a4%97%e0%a4%b0%e0%a5%80%e0%a4%af-%e0%a4%af%e0%a4%be%e0%a4%a4%e0%a4%be%e0%a4%af%e0%a4%be%e0%a4%a4-%e0%a4%aa%e0%a5%81%e0%a4%b2%e0%a4%bf%e0%a4%b8-%e0%a4%ad%e0%a5%8b%e0%a4%aa%e0%a4%be-10/"
+    },
     {
       "source_post_id": 5532,
       "publication_date": "2026-11-20",
