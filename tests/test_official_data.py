@@ -88,8 +88,10 @@ class OfficialDataTests(unittest.TestCase):
 
     def test_original_map_navigation_and_charts_remain(self):
         page = generate_official_html(self.payload)
-        for key in ['leaflet-map','theme-toggle-btn','tab-btn-analytics','tab-btn-ai-risk','tab-btn-hotspots','tab-btn-records','tab-btn-sources','spherical-graph-canvas','basemap-select']:
+        for key in ['leaflet-map','theme-toggle-btn','tab-btn-analytics','tab-btn-ai-risk','tab-btn-hotspots','tab-btn-records','tab-btn-sources','spherical-graph-canvas']:
             self.assertIn('id="'+key+'"', page)
+        self.assertNotIn('id="basemap-select"', page)  # one basemap only
+        self.assertNotIn('id="basemap-select"', page)  # one basemap only
         self.assertNotIn('10 PS • 3 Corridors', page)
 
     def test_facilities_have_official_map_provenance(self):

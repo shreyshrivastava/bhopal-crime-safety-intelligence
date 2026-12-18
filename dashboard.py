@@ -10,6 +10,7 @@ import pandas as pd
 from bs4 import BeautifulSoup
 from data.official_sources import load_snapshot
 from data.reviewed_facts import MAP_CATEGORIES
+from data.unreviewed import load_unreviewed
 from data.update_monitor import load_report
 from dashboard_shell import apply_dashboard_shell
 from ui_builder import generate_material_active_html
@@ -39,6 +40,38 @@ def load_map_references():
                 raise ValueError('Invalid reviewed locality reference')
         return rows
     except (OSError,ValueError,TypeError,KeyError):return {}
+
+
+def press_html():
+    """Reviewed press-reported police figures; entries are hand-verified, never auto-parsed."""
+    try:
+        rows = ''
+        for e in json.loads((FACILITIES.parent/'press_stats.json').read_text())['entries']:
+            figs = '; '.join(f"{html.escape(k)} {a:,} to {b:,}" for k, (a, b) in e['figures'].items())
+            rows += (f"<li>{html.escape(e['period'])}: {figs}. {html.escape(e['basis'])}: "
+                     f"<a class=\"text-primary underline\" href=\"{html.escape(e['link'])}\" target=\"_blank\" rel=\"noopener\">{html.escape(e['outlet'])}, {html.escape(e['published'])}</a>.</li>")
+        return f"<p>Press-reported police figures (secondary source, reviewed by hand):</p><ul>{rows}</ul>" if rows else ''
+    except (OSError, KeyError, ValueError, TypeError):
+        return ''
+
+
+def load_ncrb():
+    try:
+        return json.loads((FACILITIES.parent/'ncrb_context.json').read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def ncrb_html():
+    """Annual NCRB city totals: the independent fallback when the police feed is stale."""
+    try:
+        n = json.loads((FACILITIES.parent/'ncrb_context.json').read_text())
+        y = n['cases']
+        return (f"<p>Annual context, not incidents: NCRB recorded {y['2024']:,} IPC/BNS crimes in Bhopal city in 2024 ({y['2023']:,} in 2023, {y['2022']:,} in 2022), "
+                f"a rate of {n['crime_rate_2024']} per lakh and a {n['chargesheeting_rate_2024']}% chargesheeting rate. "
+                f"Source: <a class=\"text-primary underline\" href=\"{html.escape(n['source_url'])}\" target=\"_blank\" rel=\"noopener\">{html.escape(n['source'])}</a>.</p>")
+    except (OSError, KeyError, ValueError):
+        return ''
 
 
 def human_time(value):
@@ -96,6 +129,15 @@ def generate_dashboard(payload=None):
             source_notes=facts['notes'], severity=None, status='Official publication',
             nearest_ps='', dist_km=None, source_url=r['source_url'], source_sha256=r['source_sha256'],
             related_case_group=r['related_case_group']))
+    for r in (load_unreviewed() if rows else []):  # a failed reviewed snapshot still shows the empty state
+        # No coordinates, locality or time: these appear in lists and filters, never as map pins.
+        records.append(dict(id=f"BHP-PUB-{r['source_post_id']}", lat=None, lon=None, neighborhood='', map_reference=None,
+            map_categories=r['map_categories'], reporting_unit=r['reporting_unit'], category=r['category'], subtype=r['title'],
+            time_of_day='unknown', date=r['publication_date'], incident_date=None, occurrence_time=None, occurrence_start=None,
+            occurrence_end=None, occurrence_label='Not reviewed', legal_basis='Not reviewed',
+            source_notes='NOT REVIEWED: category was assigned automatically from the post text and may be wrong. Open the source to verify.',
+            severity=None, status='Not reviewed', nearest_ps='', dist_km=None, source_url=r['source_url'],
+            source_sha256=None, related_case_group=None))
     page = page.replace('const ALL_CRIMES = [];', 'const ALL_CRIMES = '+_json(records)+';')
     # Graph coordinates are layout positions, explicitly not geographic locations.
     units = sorted({r['neighborhood'] for r in records if r['neighborhood']})
@@ -113,6 +155,23 @@ def generate_dashboard(payload=None):
     page = page[:particle_start] + '  const AMBIENT_PARTICLES = [];\n' + page[particle_end:]
     page = page.replace('maxClusterRadius: 45,', 'maxClusterRadius: 30, disableClusteringAtZoom: 1,')
     page = page.replace("let currentDateRange = '90';", "let currentDateRange = 'ALL';")
+    # Station markers are not incidents; start with them hidden so report pins in the chosen categories stand out.
+    for old, repl in (("let showPolice = true;", "let showPolice = false;"), ('<input checked id="overlay-police-chk"', '<input id="overlay-police-chk"')):
+        assert page.count(old) == 1, old
+        page = page.replace(old, repl)
+    # "Last N days" counts back from today, not from the newest record, so stale data cannot pass as recent.
+    for old, repl in (
+        ("cutoffTime = maxTime - (days", "cutoffTime = Date.now() - (days"),
+        ("currentDateRange = val;\n    const sub = document.getElementById('card1-range-subtitle');",
+         "currentDateRange = val;\n    const note = document.getElementById('range-pending-note'); if (note) note.textContent = pendingNote(val);\n    const sub = document.getElementById('card1-range-subtitle');")):
+        assert page.count(old) == 1, old
+        page = page.replace(old, repl)
+    page = page.replace("let currentDateRange = 'ALL';", "let currentDateRange = 'ALL';\n  const NCRB_SERIES = " + _json(load_ncrb().get('series', {})) + ";", 1)
+    page = page.replace("let currentDateRange = 'ALL';", "let currentDateRange = 'ALL';\n"
+        "  function pendingNote(val) {\n    const from = val === 'ALL' ? 0 : Date.now() - parseInt(val, 10) * 864e5;\n"
+        "    const inWindow = ALL_CRIMES.filter(c => c.date && new Date(c.date).getTime() >= from);\n"
+        "    const n = inWindow.filter(c => c.status === 'Not reviewed').length;\n"
+        "    return `${inWindow.length} posts in this window; ${n} not reviewed (category assigned automatically).`;\n  }", 1)
     page = page.replace("const matchCat = currentCategory === 'ALL' || c.category === currentCategory;", "const matchCat = currentCategory === 'ALL' || c.category === currentCategory || c.map_categories.includes(currentCategory.replace('map:', ''));")
     soup = BeautifulSoup(page,'html.parser')
     def fragment(markup): return BeautifulSoup(markup,'html.parser')
@@ -125,13 +184,13 @@ def generate_dashboard(payload=None):
             if text.parent.name not in ('script','style'): text.replace_with(new)
     for old,new in {
         '3D City Safety Distribution':'3D Publication Distribution',
-        'Interactive 3D view showing crime levels and safety across 9 areas in Bhopal. Drag to rotate the globe.':'Reviewed posts by the locality they name. Police units are left out. Drag to rotate. Positions are chart layout only, not places on a map.',
+        'Interactive 3D view showing crime levels and safety across 9 areas in Bhopal. Drag to rotate the globe.':'Reviewed posts by the locality they name; unreviewed posts name no locality. Police units are left out. Drag to rotate. Positions are chart layout only, not places on a map.',
         'Highest Crime Area':'Most represented source locality',
-        'Crime Breakdown by Type':'Publication categories','4 IPC Categories':'Reviewed source categories',
+        'Crime Breakdown by Type':'Publication categories','4 IPC Categories':'Source categories · unreviewed posts are auto-categorised',
         'Area Safety Balance Index':'Coverage limitations', 'Spread score across 9 Bhopal areas':'Selected publications; not a measure of safety',
         'Balanced Distribution':'Not a count of all crime in the city',
         'Crime Trends & Area Breakdown':'Source Trends & Locality Breakdown',
-        'Crime counts by area, time of day, and severity — all charts update automatically when you change filters.':'Counts come from reviewed police posts. Exact times, time windows and unknown times are counted separately. No severity score is assigned.',
+        'Crime counts by area, time of day, and severity — all charts update automatically when you change filters.':'Counts include every published police post; posts marked Not reviewed were categorised automatically. Exact times, time windows and unknown times are counted separately. No severity score is assigned.',
         'Crime Records':'Records',
         'Sector / Locality':'Reporting unit','Date':'Published date',
         'Automated 24h rolling cache':'Reviewed official snapshot; explicit refresh',
@@ -154,8 +213,20 @@ def generate_dashboard(payload=None):
     update_report = load_report()
     checked_at = payload.get('retrieved_at') or ''
     pending = len(update_report['pending_review']) if update_report else None
-    status = fragment(f'<div id="official-update-status" role="status" data-checked-at="{html.escape(checked_at,quote=True)}" class="px-4 py-3 rounded-2xl bg-surface-container border border-white/10 text-xs">Official source checked daily. Last refresh: {html.escape(human_time(checked_at))}. '+(f'{pending} public posts are waiting for review.' if pending is not None else 'Discovery status unavailable.')+'</div>')
+    try:
+        age_days = (datetime.now(timezone.utc) - datetime.fromisoformat(checked_at)).days
+    except ValueError:
+        age_days = None
+    stale = age_days is None or age_days > 3
+    freshness = (f'Live police feed last refreshed {html.escape(human_time(checked_at))}; showing the last verified snapshot and NCRB annual statistics.'
+                 if stale else f'Official source checked daily. Last refresh: {html.escape(human_time(checked_at))}.')
+    status = fragment(f'<div id="official-update-status" role="status" data-checked-at="{html.escape(checked_at,quote=True)}" class="px-4 py-3 rounded-2xl bg-surface-container border border-white/10 text-xs">{freshness} '+(f'{pending} public posts are waiting for review.' if pending is not None else 'Discovery status unavailable.')+'</div>')
     soup.find('header').insert_after(status)
+    range_select = soup.find(id='date-range-filter-select')
+    for option in range_select.find_all('option'):
+        option.attrs.pop('selected', None)
+    range_select.find('option', value='ALL')['selected'] = 'selected'
+    range_select.insert_after(fragment('<p id="range-pending-note" class="text-[10px] text-on-surface-variant mt-1"></p>'))
     for badge in soup.find_all('span',string='M3 AI'): badge.decompose()
     subtitle = soup.find(string='Bhopal Crime & Safety Intelligence Portal')
     if subtitle: subtitle.replace_with('Reviewed official publications')
@@ -173,17 +244,40 @@ def generate_dashboard(payload=None):
     located=sum(bool(r['neighborhood']) for r in records)
     if graph: graph.insert(0,fragment(f'<p id="source-locality-coverage" class="text-xs text-on-surface-variant mb-2">{located} of {len(records)} publications have a source-named locality; {len(records)-located} unlocated publication(s) are excluded from area nodes. Percentages use all selected publications.</p>'))
     # Keep the original five panes and navigation; unsupported analytics explain exactly what is missing.
-    for ident,title,detail in [
-        ('ai-risk','AI Risk Insights','Predictions need a representative history of incidents and testing against later data. Neither exists yet. No production model or accuracy claim is available.'),
-        ('hotspots','Crime Hotspots','This snapshot has no verified incident coordinates, so there are no hotspots to show. The police unit that published a report is not treated as the place it happened.')]:
+    for ident,title,detail,target in [
+        ('ai-risk','AI Risk Signals','Two views: the nine-year official trend (NCRB), and recent police posts compared window against window. Windows are at least one month. These are signals from counts, not predictions. No production model or accuracy claim is available. Unreviewed posts are categorised by keywords.','risk-signals'),
+        ('hotspots','Hotspots','Police units that published the most crime-related posts in the current selection. This shows where police reported acting, not where crimes happened; no incident coordinates are published.','unit-hotspots')]:
         pane=soup.find(id='tab-pane-'+ident)
-        set_content(pane, f'<h2 class="text-xl font-bold">{title}</h2><div class="p-5 rounded-2xl bg-surface-container border border-white/10"><b>Not enough verified incident data yet</b><p class="text-sm mt-2 text-on-surface-variant">{detail}</p></div>')
+        set_content(pane, f'<h2 class="text-xl font-bold">{title}</h2><div class="p-5 rounded-2xl bg-surface-container border border-white/10"><p class="text-sm mb-3 text-on-surface-variant">{detail}</p><div id="{target}"></div></div>')
+        if ident == 'ai-risk':
+            pane.find(id='risk-signals').insert_before(fragment('<div><h3 class="font-bold mb-2">Nine-year trend · NCRB</h3><div id="risk-annual" class="mb-4"></div>'
+                '<h3 class="font-bold mb-2">Recent police posts</h3><label class="text-xs text-on-surface-variant">Compare the last <select id="risk-window" aria-label="Comparison window in days" onchange="officialRiskSignals()" class="rounded-lg bg-surface-container text-on-surface text-xs px-2 py-1 border border-white/10"><option value="30">30 days</option><option value="60">60 days</option><option value="90" selected>90 days</option><option value="180">180 days</option></select> with the same length before.</label></div>'))
     sources=soup.find(id='tab-pane-sources')
-    links=''.join(f'<li class="py-2"><a class="text-primary underline" target="_blank" rel="noopener noreferrer" href="{html.escape(r["source_url"],quote=True)}">Publication #{r["source_post_id"]} · {r["publication_date"]} · {html.escape(r["reporting_unit"])}</a></li>' for r in rows)
-    set_content(sources,f'''<h2 class="text-xl font-bold">Data Sources &amp; Quality</h2><p>{len(rows)} reviewed official publications are selected historical records, not a complete crime register. Related updates retain case-group IDs in CSV export. Locality, occurrence-time and legal-section facts are checked against the original report text on refresh; source inconsistencies stay flagged. Missing data never means zero crime.</p><p>Snapshot fetched: {html.escape(payload.get('retrieved_at') or 'Unavailable')}</p><p>{len(facilities)} real public police facilities from the map embedded by <a class="text-primary underline" href="https://bhopal.mppolice.gov.in/" target="_blank" rel="noopener">Bhopal Police</a>. Facility markers are not incident locations. Some facilities lie outside the urban commissionerate; this is the scope of the published map.</p><p>Contacts: <a class="text-primary underline" href="https://bhopal.mppolice.gov.in/contact/" target="_blank" rel="noopener">Official directory</a>. Safe-corridor claims have no verified source and are not drawn.</p><ul>{links}</ul>''')
-    if update_report:
-        pending_links = ''.join(f'<li class="py-1"><a class="text-primary underline" target="_blank" rel="noopener noreferrer" href="{html.escape(r["source_url"],quote=True)}">Public post #{r["source_post_id"]} · {r["publication_date"]}</a></li>' for r in update_report['pending_review'])
-        sources.append(fragment('<details class="mt-4"><summary>Unreviewed official publications · excluded from crime counts and map</summary><p class="text-xs my-2">Daily discovery stores only public IDs, publication dates and official links. These may include general notices and are not validated crime records. Locality, category and occurrence facts require review before import.</p><ul>'+pending_links+'</ul></details>'))
+    def src_card(title, body):
+        return ('<section class="src-card p-4 rounded-2xl bg-surface-container border border-white/10 mb-3">'
+                f'<h3 class="font-bold mb-2">{title}</h3><div class="text-sm leading-relaxed">{body}</div></section>')
+    def src_link(url, text):
+        return f'<a class="text-primary underline" target="_blank" rel="noopener noreferrer" href="{html.escape(url,quote=True)}">{html.escape(text)}</a>'
+    unreviewed = load_unreviewed() if rows else []
+    reviewed_items = ''.join(
+        f"<li>{src_link(r['source_url'], '#%s · %s · %s' % (r['source_post_id'], r['publication_date'], r['reporting_unit']))}</li>" for r in rows)
+    unreviewed_items = ''.join(
+        f"<li>{src_link(r['source_url'], '%s · %s' % (r['publication_date'], r['title'][:90]))}</li>" for r in unreviewed)
+    ncrb, press = ncrb_html(), press_html()
+    set_content(sources, '<h2 class="text-xl font-bold mb-3">Data Sources &amp; Quality</h2>'
+        + src_card('Police posts', f"<p>{len(rows) + len(unreviewed)} posts from the {src_link('https://bhopal.mppolice.gov.in/', 'Bhopal Police site')}: "
+            f"{len(rows)} reviewed by hand and {len(unreviewed)} not reviewed (category assigned automatically from the post text). "
+            f"Last refresh: {html.escape(human_time(payload.get('retrieved_at')))}.</p>"
+            "<p>Posts are historical records, not a complete crime register. Missing data never means zero crime.</p>")
+        + (src_card('Annual official statistics', ncrb) if ncrb else '')
+        + (src_card('Press-reported figures', press) if press else '')
+        + src_card('Police facilities', f"<p>{len(facilities)} public police facilities from the map embedded by {src_link('https://bhopal.mppolice.gov.in/', 'Bhopal Police')}. "
+            "Markers are not incident locations, and some facilities lie outside the urban commissionerate.</p>"
+            f"<p>Contacts: {src_link('https://bhopal.mppolice.gov.in/contact/', 'official directory')}. Safe-corridor claims have no verified source and are not drawn.</p>")
+        + src_card(f'Reviewed posts ({len(rows)})', f'<ul>{reviewed_items}</ul>')
+        + src_card(f'Not-reviewed posts ({len(unreviewed)})',
+            '<details><summary class="cursor-pointer">Show list</summary><p class="my-2 text-xs">Shown in lists and charts but never as map pins. Locality, category and occurrence facts are unverified.</p>'
+            f'<ul class="src-scroll">{unreviewed_items}</ul></details>'))
     # Replace the four existing analytical card contents, retaining their layout and shapes.
     charts=soup.find(id='sector-bar-container')
     if charts:
@@ -205,6 +299,9 @@ def generate_dashboard(payload=None):
     # Keep the compact summaries together, followed by the detailed source evidence.
     category_card = soup.find(id='modalities-container').parent.extract()
     chart_card.insert_after(category_card)
+    monthly_card = fragment('<div><h3 class="font-bold mb-3">Posts per month</h3><p class="text-sm text-on-surface-variant">By publication date, last 12 months in the current selection. Counts include posts marked Not reviewed.</p><div id="monthly-container" class="mt-3"></div></div>').div
+    monthly_card['class'] = category_card.get('class', [])
+    category_card.insert_after(monthly_card)
     for ident in ['sector-bar-container','occurrence-evidence','severity-evidence','modalities-container']:
         card = soup.find(id=ident).parent
         card['class'] = [c for c in card.get('class',[]) if c != 'justify-between'] + ['official-analytics-card']
@@ -213,6 +310,7 @@ def generate_dashboard(payload=None):
     .official-analytics-grid{align-items:start}
     .official-analytics-card{justify-content:flex-start;min-width:0}
     .official-bar-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(48px,1fr) 2ch;gap:10px;align-items:center;padding:7px 0;font-size:12px}
+    .src-card p{margin:0 0 8px}.src-card p:last-child{margin:0}.src-card ul{list-style:none;padding:0;margin:0;font-size:12px}.src-card li{padding:4px 0;overflow-wrap:anywhere}.src-scroll{max-height:320px;overflow:auto}
     .official-bar-label{text-align:left;overflow-wrap:anywhere;line-height:1.4}
     .official-bar-track{height:8px;border-radius:999px;background:rgba(125,150,180,.18);overflow:hidden}
     .official-bar-fill{height:100%;border-radius:999px;background:#0284c7;min-width:4px}
@@ -268,7 +366,6 @@ def generate_dashboard(payload=None):
     center_icon=soup.find('button',attrs={'title':'Center on Bhopal'}).find('span')
     center_icon.string='center_focus_strong'
     map_header.insert(0,fragment('<button id="fit-report-pins" type="button" onclick="fitReportPins()" class="rounded-full bg-primary-container text-on-primary-container text-xs px-3 py-1">Show all report pins</button>'))
-    map_header.insert(0,fragment('<select id="basemap-select" aria-label="Basemap" onchange="setBasemap(this.value)" class="rounded-full bg-surface-container text-on-surface text-xs px-3 py-1 border border-white/10"><option value="osm">OpenStreetMap</option><option value="civic">Civic</option><option value="satellite">Satellite</option></select>'))
     # Keep legacy JS and the map engine. Replace only the data-specific render functions.
     script=soup.new_tag('script')
     script.string=(Path(__file__).resolve().parent/'static/official-dashboard.js').read_text()

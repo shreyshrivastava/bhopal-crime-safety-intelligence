@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "outlet": "Dainik Bhaskar (English)",
+      "published": "2024-12-31",
+      "period": "Calendar year 2024 vs 2023",
+      "basis": "Figures released by the Bhopal police commissionerate, as reported by the outlet",
+      "link": "https://www.bhaskarenglish.in/local/mp/bhopal/news/police-data-reveals-3-dip-in-2024s-crimes-in-bhopal-134214601.html",
+      "figures": {"Rapes": [320, 304], "Gang rapes": [3, 3], "Molestation of women": [18, 15], "Domestic violence": [589, 497]}
+    }
+  ]
+}

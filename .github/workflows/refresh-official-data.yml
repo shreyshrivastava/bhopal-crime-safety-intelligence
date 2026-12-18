@@ -30,12 +30,15 @@ jobs:
       - name: Check official source and refresh reviewed records
         run: python scripts/scheduled_refresh.py
       - name: Validate source and failure handling
+        if: ${{ !cancelled() }}
         run: python -m unittest discover -s tests -p 'test_*.py'
       - name: Export updated dashboard
+        if: ${{ !cancelled() }}
         run: python scripts/export_official_html.py
       - name: Publish verified snapshot
+        if: ${{ !cancelled() }}
         run: |
-          git add data/official/publications.json data/official/updates.json index.html
+          git add data/official/publications.json data/official/updates.json data/official/press_pending.json data/official/unreviewed_posts.json index.html
           if git diff --cached --quiet; then exit 0; fi
           git diff --cached --check
           git config user.name 'github-actions[bot]'

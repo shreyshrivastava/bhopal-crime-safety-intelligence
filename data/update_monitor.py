@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import requests
-from .official_sources import API, ROOT, REVIEWED, SNAPSHOT, refresh_snapshot
+from .official_sources import API, ROOT, official_get, REVIEWED, SNAPSHOT, refresh_snapshot
 
 REPORT = ROOT / 'updates.json'
 
@@ -27,7 +27,7 @@ def metadata(post):
 
 def discover(get=None):
     """Read at most five public index pages; fail rather than claim an incomplete check."""
-    get = get or requests.get
+    get = get or official_get
     pending = []
     seen = set()
     for page in range(1, 6):

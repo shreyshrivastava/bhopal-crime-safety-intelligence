@@ -7,7 +7,8 @@ function officialBars(id,key){
  const counts=officialCounts(key),max=counts[0]?.[1]||1;
  for(const [name,count] of counts){
   const row=officialElement('div','','official-bar-row');
-  const label=officialElement('button',name,'official-bar-label');label.type='button';
+  const reviewed=key==='category'?currentFiltered.filter(r=>r.category===name&&r.status==='Official publication').length:0;
+  const label=officialElement('button',reviewed?name+' · '+reviewed+' reviewed':name,'official-bar-label');label.type='button';
   label.onclick=()=>{key==='neighborhood'?filterByZone(name):setCategoryFilter(name);fitReportPins();};
   const track=officialElement('div','','official-bar-track'),bar=officialElement('div','','official-bar-fill');
   bar.style.width=(count/max*100)+'%';track.append(bar);track.setAttribute('aria-hidden','true');
@@ -15,9 +16,76 @@ function officialBars(id,key){
  }
  if(!counts.length)e.append(officialElement('p','No publications match these filters.'));
 }
+function officialMonthly(id){
+ const e=document.getElementById(id);if(!e)return;e.replaceChildren();
+ const months={};for(const r of currentFiltered){if(!r.date)continue;const k=r.date.slice(0,7);months[k]=months[k]||{all:0,open:0};months[k].all++;if(r.status==='Not reviewed')months[k].open++;}
+ const keys=Object.keys(months).sort().slice(-12),max=Math.max(...keys.map(k=>months[k].all),1);
+ for(const k of keys){
+  const row=officialElement('div','','official-bar-row'),m=months[k];
+  const track=officialElement('div','','official-bar-track'),bar=officialElement('div','','official-bar-fill');
+  bar.style.width=(m.all/max*100)+'%';track.append(bar);track.setAttribute('aria-hidden','true');
+  const label=officialElement('span',new Date(k+'-01T00:00:00').toLocaleString('en',{month:'short',year:'numeric'})+(m.open?' · '+m.open+' not reviewed':''),'official-bar-label');
+  row.append(label,track,officialElement('span',String(m.all),'font-mono'));e.append(row);
+ }
+ if(!keys.length)e.append(officialElement('p','No publications match these filters.'));
+}
+function officialRows(id,rows){
+ const e=document.getElementById(id);if(!e)return;e.replaceChildren();
+ if(!rows.length){e.append(officialElement('p','No crime-related posts match this selection.'));return;}
+ const max=Math.max(...rows.map(r=>r.count),1);
+ for(const r of rows){
+  const row=officialElement('div','','official-bar-row'),track=officialElement('div','','official-bar-track'),bar=officialElement('div','','official-bar-fill');
+  bar.style.width=(r.count/max*100)+'%';track.append(bar);track.setAttribute('aria-hidden','true');
+  row.append(officialElement('span',r.label,'official-bar-label'),track,officialElement('span',String(r.count),'font-mono'));e.append(row);
+ }
+}
+function officialCrimePosts(list){return list.filter(r=>r.category!=='Non-crime police update');}
+function officialUnitHotspots(){
+ const crime=officialCrimePosts(currentFiltered),by={};
+ for(const r of crime){if(r.reporting_unit&&r.reporting_unit!=='Bhopal Police')by[r.reporting_unit]=(by[r.reporting_unit]||0)+1;}
+ officialRows('unit-hotspots',Object.entries(by).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,10).map(([label,count])=>({label,count})));
+ const e=document.getElementById('unit-hotspots'),unnamed=crime.filter(r=>!r.reporting_unit||r.reporting_unit==='Bhopal Police').length;
+ if(e&&unnamed)e.append(officialElement('p',unnamed+' crime-related posts name no thana (city-level units such as Crime Branch) and are not ranked.','text-xs mt-3 text-on-surface-variant'));
+}
+function officialAnnualTrend(){
+ const e=document.getElementById('risk-annual');if(!e)return;e.replaceChildren();
+ const years=Object.keys(NCRB_SERIES).sort();if(years.length<3){e.append(officialElement('p','Not enough official history loaded.'));return;}
+ const vals=years.map(y=>NCRB_SERIES[y]),max=Math.max(...vals);
+ years.forEach((y,i)=>{
+  const row=officialElement('div','','official-bar-row'),track=officialElement('div','','official-bar-track'),bar=officialElement('div','','official-bar-fill');
+  bar.style.width=(vals[i]/max*100)+'%';track.append(bar);track.setAttribute('aria-hidden','true');
+  const yoy=i?Math.round((vals[i]-vals[i-1])/vals[i-1]*100):null;
+  row.append(officialElement('span',y+(yoy===null?'':(yoy>0?'  ▲ ':yoy<0?'  ▼ ':'  ■ ')+Math.abs(yoy)+'%'),'official-bar-label'),track,officialElement('span',vals[i].toLocaleString('en'),'font-mono'));
+  row.style.gridTemplateColumns='minmax(0,1fr) minmax(48px,1fr) 7ch';e.append(row);
+ });
+ const last=vals[vals.length-1],prior=vals.slice(0,-1),avg=prior.reduce((a,b)=>a+b,0)/prior.length,pct=Math.round((last-avg)/avg*100);
+ const peak=years[vals.indexOf(max)];
+ e.append(officialElement('p',`${years[years.length-1]} is ${Math.abs(pct)}% ${pct<0?'below':'above'} the ${years[0]}–${years[years.length-2]} average (${Math.round(avg).toLocaleString('en')}); the peak year was ${peak} (${max.toLocaleString('en')}). Official IPC/BNS cases registered in Bhopal city; they count FIRs, not safety.`,'text-xs mt-2 text-on-surface-variant'));
+}
+function officialRiskSignals(){
+ officialAnnualTrend();
+ const e=document.getElementById('risk-signals');if(!e)return;e.replaceChildren();
+ const sel=document.getElementById('risk-window'),win=Math.max(30,parseInt(sel&&sel.value,10)||90);
+ const now=Date.now(),day=864e5,crime=officialCrimePosts(ALL_CRIMES).filter(r=>r.date);
+ const oldest=Math.min(...crime.map(r=>new Date(r.date).getTime()));
+ if(!crime.length||oldest>now-2*win*day){e.append(officialElement('p',`Not enough history for two ${win}-day windows (posts start ${crime.length?new Date(oldest).toISOString().slice(0,10):'–'}). Choose a shorter window.`,'text-sm'));return;}
+ const within=(r,from,to)=>{const t=new Date(r.date).getTime();return t>=now-from*day&&t<now-to*day;};
+ const line=(label,list)=>{
+  const last=list.filter(r=>within(r,win,0)).length,prev=list.filter(r=>within(r,2*win,win)).length;
+  const change=prev?Math.round((last-prev)/prev*100):null;
+  const row=officialElement('div','','official-bar-row');
+  const arrow=last>prev?'▲ up':last<prev?'▼ down':'■ no change';
+  row.append(officialElement('span',label,'official-bar-label'),officialElement('span',prev+' → '+last,'font-mono'),
+   officialElement('span',change===null?(last?'new':'–'):arrow+' '+Math.abs(change)+'%','text-xs'));
+  row.style.gridTemplateColumns='minmax(0,1fr) auto auto';e.append(row);
+ };
+ line('All crime-related posts',crime);
+ for(const c of [...new Set(crime.map(r=>r.category))].sort())line(c,crime.filter(r=>r.category===c));
+ e.append(officialElement('p',`Each row shows posts in the previous ${win} days → the last ${win} days. Counts are small, so treat changes as signals only.`,'text-xs mt-3 text-on-surface-variant'));
+}
 function updateKPIs(){officialText('metric-total-count',currentFiltered.length);officialText('header-records-count',currentFiltered.length+' Publications');officialText('metric-avg-sev','Unknown');officialText('metric-top-crime',officialCounts('category')[0]?.[0]||'No matching data');officialText('metric-top-sector',officialCounts('neighborhood')[0]?.[0]||'No matching data');officialText('training-record-count','Unavailable');}
 function updateSphericalGraph(){officialText('source-locality-coverage',currentFiltered.filter(r=>r.neighborhood).length+' of '+currentFiltered.length+' selected publications have a source-named locality. Unlocated publications are excluded from area nodes; percentages use all selected publications.');const counts=Object.fromEntries(officialCounts('neighborhood'));const max=Math.max(...Object.values(counts),1);for(const s of SPHERE_SECTORS){s.count=counts[s.name]||0;s.avgSev='Unknown';s.nodeRadius=6+s.count/max*12;const cats={};for(const r of currentFiltered.filter(r=>r.neighborhood===s.name))cats[r.category]=(cats[r.category]||0)+1;s.dominant=Object.keys(cats).sort((a,b)=>cats[b]-cats[a])[0]||'No matching publications';}const top=officialCounts('neighborhood')[0];officialText('sphere-apex-sector',top?.[0]||'No matching data');officialText('sphere-apex-pct',top?Math.round(top[1]/currentFiltered.length*100)+'%':'Unavailable');officialText('sphere-entropy-score','Selected sample');officialBars('sphere-category-dispersion-list','category');}
-function updateCharts(){officialBars('sector-bar-container','neighborhood');officialBars('modalities-container','category');const body=document.getElementById('official-coverage-body');if(body){body.replaceChildren();for(const [unit,count] of officialCounts('neighborhood')){const row=document.createElement('tr');for(const v of [unit,String(count),'Unavailable'])row.append(officialElement('td',v,'p-3 text-xs'));body.append(row);}}updateSphericalGraph();renderEvidencePanels();}
+function updateCharts(){officialBars('sector-bar-container','neighborhood');officialMonthly('monthly-container');officialUnitHotspots();officialRiskSignals();officialBars('modalities-container','category');const body=document.getElementById('official-coverage-body');if(body){body.replaceChildren();for(const [unit,count] of officialCounts('neighborhood')){const row=document.createElement('tr');for(const v of [unit,String(count),'Unavailable'])row.append(officialElement('td',v,'p-3 text-xs'));body.append(row);}}updateSphericalGraph();renderEvidencePanels();}
 function renderRecordsTable() {
  const body=document.getElementById('records-table-body');if(!body)return;body.replaceChildren();
  const rows=currentFiltered.slice(0,showAllRecords?currentFiltered.length:50);
@@ -68,26 +136,34 @@ function renderEvidencePanels() {
    button.onclick=()=>setTimeFilter(kind);summary.append(button);
   }
   time.append(summary);
-  for(const r of currentFiltered){
-   const row=officialElement('div','','py-2 border-b border-white/10 text-xs');
-   row.append(officialElement('strong',(r.neighborhood||'Locality not established')+' · '+r.id));
-   row.append(officialElement('p',r.occurrence_label,'my-1 text-on-surface-variant'));
-   row.append(officialSourceLink(r));time.append(row);
+  const reviewed=currentFiltered.filter(r=>r.status==='Official publication');
+  for(const r of reviewed){
+   // Link sits beside the text so its 44px touch target does not add a blank line.
+   const row=officialElement('div','','py-1 border-b border-white/10 text-xs flex items-center justify-between gap-3'),text=officialElement('div','');
+   text.append(officialElement('strong',(r.neighborhood||'Locality not established')+' · '+r.id));
+   text.append(officialElement('p',r.occurrence_label,'mt-1 text-on-surface-variant'));
+   row.append(text,officialSourceLink(r));time.append(row);
   }
+  const open=currentFiltered.length-reviewed.length;
+  if(open)time.append(officialElement('p',open+' not-reviewed posts have no verified occurrence time and are listed in the Records tab.','text-xs mt-3 text-on-surface-variant'));
   if(!currentFiltered.length)time.append(officialElement('p','No matching publications.'));
  }
  if(severity){
   severity.replaceChildren();
   severity.append(officialElement('p',`Official numeric severity: not published for ${currentFiltered.length} selected publications.`,'font-bold text-sm mb-3'));
-  for(const [basis,count] of officialCounts('legal_basis')){
+  const reviewedOnly=currentFiltered.filter(r=>r.status==='Official publication'),legal={};
+  for(const r of reviewedOnly)legal[r.legal_basis]=(legal[r.legal_basis]||0)+1;
+  for(const [basis,count] of Object.entries(legal).sort((x,y)=>y[1]-x[1])){
    const row=officialElement('div','','py-2 border-b border-white/10 text-xs');
    row.append(officialElement('strong',basis+' · '+count+' publication(s)'));
-   for(const r of currentFiltered.filter(r=>r.legal_basis===basis)){
-    const detail=officialElement('p',r.id+' · '+(r.neighborhood||'Locality not established')+' ','mt-1');detail.append(officialSourceLink(r));row.append(detail);
+   for(const r of reviewedOnly.filter(r=>r.legal_basis===basis)){
+    const detail=officialElement('div','','mt-1 flex items-center justify-between gap-3');detail.append(officialElement('span',r.id+' · '+(r.neighborhood||'Locality not established')),officialSourceLink(r));row.append(detail);
     if(r.time_of_day==='conflicting')row.append(officialElement('p',r.source_notes,'mt-1 text-on-surface-variant'));
    }
    severity.append(row);
   }
+  const unlisted=currentFiltered.length-reviewedOnly.length;
+  if(unlisted)severity.append(officialElement('p','Legal sections are only recorded for reviewed posts; '+unlisted+' not-reviewed posts are not listed here.','text-xs mt-3 text-on-surface-variant'));
  }
 }
 // Locality references and incident GPS coordinates remain separate in memory and CSV.

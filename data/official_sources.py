@@ -2,16 +2,31 @@
 import hashlib
 import json
 import os
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 import requests
+import certifi
 from bs4 import BeautifulSoup
 from .reviewed_facts import FACTS
 
 ROOT = Path(__file__).resolve().parent / 'official'
 SNAPSHOT = ROOT / 'publications.json'
 API = 'https://bhopal.mppolice.gov.in/wp-json/wp/v2/posts'
+# The site's chain ends at GoDaddy TLS Root CA - R1, which certifi lacks; trust it for this source only.
+GODADDY_ROOT = ROOT / 'godaddy-tls-root-r1.pem'
+
+
+def _ca_bundle():
+    path = Path(tempfile.gettempdir()) / 'bhopal-ca-bundle.pem'
+    path.write_text(Path(certifi.where()).read_text() + '\n' + GODADDY_ROOT.read_text())
+    return str(path)
+
+
+def official_get(*args, **kwargs):
+    """requests.get with certificate checking kept on, plus the pinned extra root."""
+    return requests.get(*args, verify=_ca_bundle(), **kwargs)
 # Editorial summaries of reviewed source publications; no personal data is retained.
 REVIEWED = {
     5223: ('Women Safety Concerns', 'Hanumanganj', 'Police report arrests in an investigation concerning trafficking and kidnapping of girls.', 'hanumanganj-girl-protection-2025'),
@@ -77,7 +92,7 @@ def load_snapshot(path=SNAPSHOT):
 
 def refresh_snapshot(path=SNAPSHOT, get=None):
     """Explicit maintenance operation. Failures leave the last snapshot untouched."""
-    get = get or requests.get
+    get = get or official_get
     records = []
     for post_id, (category, unit, summary, group) in REVIEWED.items():
         response = get(f'{API}/{post_id}', timeout=20, allow_redirects=False)

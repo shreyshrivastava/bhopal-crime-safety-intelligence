@@ -1,0 +1,27 @@
+{
+  "source": "NCRB Crime in India 2024, Table 1B.1: IPC/BNS Crimes in Metropolitan Cities",
+  "source_url": "https://www.ncrb.mha.gov.in/uploads/files/TABLE1B15.pdf",
+  "source_sha256": "147406679a2cd517c61dd54534156785f13196eb804e2e889aecfd3c2277f7fb",
+  "fetched": "2026-12-18",
+  "city": "Bhopal",
+  "cases": {
+    "2022": 15339,
+    "2023": 15507,
+    "2024": 12852
+  },
+  "population_lakhs_2011": 18.8,
+  "crime_rate_2024": 682.5,
+  "chargesheeting_rate_2024": 74.3,
+  "series": {
+    "2016": 14968,
+    "2017": 13794,
+    "2018": 15655,
+    "2019": 15367,
+    "2020": 18329,
+    "2021": 18831,
+    "2022": 15339,
+    "2023": 15507,
+    "2024": 12852
+  },
+  "series_note": "IPC/BNS cognizable crimes, Bhopal city, NCRB Crime in India Chapter 1B. 2018-2020 from Table 1B.1 (xlsx); 2020-2022 and 2022-2024 from Table 1B.1 PDFs; 2016 and 2017 are Table 1B.3 (IPC+SLL) minus Table 1B.2 (SLL) from the 2016-2018 edition, and the same method reproduces the published 2018 figure (22445-6790=15655)."
+}

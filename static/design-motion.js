@@ -208,11 +208,14 @@ function dsRenderLegend() {
   const unmapped = document.getElementById('ds-unmapped');
   const without = currentFiltered.filter(record => !record.map_reference);
   unmapped.replaceChildren();
+  const reviewedWithout = without.filter(record => record.status === 'Official publication');
+  const unreviewedCount = without.length - reviewedWithout.length;
   if (without.length) {
     unmapped.append(officialElement('strong', 'Not on the map: '));
-    without.forEach(record => {
+    reviewedWithout.forEach(record => {
       unmapped.append(`${record.category}, because the police post does not establish a location. `, officialSourceLink(record), ' ');
     });
+    if (unreviewedCount) unmapped.append(`${unreviewedCount} unreviewed ${unreviewedCount === 1 ? 'post has' : 'posts have'} no location; see the Records tab.`);
   }
 }
 
@@ -330,7 +333,7 @@ function dsUpdateKpis() {
   const unlocated = currentFiltered.filter(r => !r.map_reference).length;
   const categories = officialCounts('category');
   dsSetNumber('selected', currentFiltered.length);
-  dsSetNote('selected', `of ${ALL_CRIMES.length} reviewed`);
+  dsSetNote('selected', `of ${ALL_CRIMES.length} posts · ${ALL_CRIMES.filter(r => r.status === 'Official publication').length} reviewed`);
   dsSetNumber('pins', mapped.size);
   dsSetNote('pins', unlocated ? `${unlocated} selected without a usable locality` : 'Approximate references');
   const top = document.querySelector('[data-ds-kpi="category"]');
