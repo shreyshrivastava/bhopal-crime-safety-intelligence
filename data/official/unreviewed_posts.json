@@ -1,6 +1,17 @@
 {
-  "checked_at": "2026-12-22T23:29:55.069837+00:00",
+  "checked_at": "2026-12-23T23:27:05.440585+00:00",
   "records": [
+    {
+      "source_post_id": 5614,
+      "publication_date": "2026-12-23",
+      "source_url": "https://bhopal.mppolice.gov.in/%e0%a4%85%e0%a4%b5%e0%a5%88%e0%a4%a7-%e0%a4%85%e0%a4%82%e0%a4%97%e0%a5%8d%e0%a4%b0%e0%a5%87%e0%a4%9c%e0%a5%80-%e0%a4%b6%e0%a4%b0%e0%a4%be%e0%a4%ac-%e0%a4%95%e0%a5%87-%e0%a4%95%e0%a4%be%e0%a4%b0/",
+      "title": "अवैध अंग्रेजी शराब के कारोबार पर कमला नगर पुलिस का शिकंजा, कार से 81 बोतल अंग्रेजी शराब जब्त, एक आरोपी गिरफ्तार, कार सहित कुल मशरूका लगभग 10 लाख रुपये का बरामद",
+      "category": "Excise enforcement",
+      "map_categories": [
+        "other"
+      ],
+      "reporting_unit": "Kamla Nagar"
+    },
     {
       "source_post_id": 5606,
       "publication_date": "2026-12-19",
