@@ -1,8 +1,13 @@
 {
-  "checked_at": "2026-12-23T23:26:28.902827+00:00",
+  "checked_at": "2026-12-24T23:11:56.698567+00:00",
   "status": "success",
-  "indexed_publications": 212,
+  "indexed_publications": 213,
   "pending_review": [
+    {
+      "source_post_id": 5620,
+      "publication_date": "2026-12-24",
+      "source_url": "https://bhopal.mppolice.gov.in/%e0%a4%85%e0%a4%82%e0%a4%a4%e0%a4%b0%e0%a5%8d%e0%a4%97%e0%a4%a4-%e0%a4%a1%e0%a5%8d%e0%a4%b0%e0%a5%8b%e0%a4%a8-%e0%a4%a8%e0%a4%bf%e0%a4%af%e0%a4%ae-2021/"
+    },
     {
       "source_post_id": 5614,
       "publication_date": "2026-12-23",

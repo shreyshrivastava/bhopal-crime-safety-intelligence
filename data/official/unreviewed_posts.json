@@ -1,6 +1,17 @@
 {
-  "checked_at": "2026-12-23T23:27:05.440585+00:00",
+  "checked_at": "2026-12-24T23:12:32.184193+00:00",
   "records": [
+    {
+      "source_post_id": 5620,
+      "publication_date": "2026-12-24",
+      "source_url": "https://bhopal.mppolice.gov.in/%e0%a4%85%e0%a4%82%e0%a4%a4%e0%a4%b0%e0%a5%8d%e0%a4%97%e0%a4%a4-%e0%a4%a1%e0%a5%8d%e0%a4%b0%e0%a5%8b%e0%a4%a8-%e0%a4%a8%e0%a4%bf%e0%a4%af%e0%a4%ae-2021/",
+      "title": "(अंतर्गत ड्रोन नियम 2021)",
+      "category": "Other police action",
+      "map_categories": [
+        "other"
+      ],
+      "reporting_unit": "Bhopal Police"
+    },
     {
       "source_post_id": 5614,
       "publication_date": "2026-12-23",
