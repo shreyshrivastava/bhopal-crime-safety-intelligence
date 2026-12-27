@@ -1,6 +1,8 @@
 {
-  "checked_at": "2026-12-26T22:19:00.446616+00:00",
-  "failed_feeds": [],
+  "checked_at": "2026-12-27T22:36:37.992721+00:00",
+  "failed_feeds": [
+    "Dainik Bhaskar"
+  ],
   "candidates": [
     {
       "outlet": "Dainik Bhaskar",
