@@ -1,6 +1,26 @@
 {
-  "checked_at": "2026-12-27T22:37:18.485944+00:00",
+  "checked_at": "2026-12-29T23:54:31.038415+00:00",
   "records": [
+    {
+      "source_post_id": 5629,
+      "publication_date": "2026-12-29",
+      "source_url": "https://bhopal.mppolice.gov.in/%e0%a4%ad%e0%a5%8b%e0%a4%aa%e0%a4%be%e0%a4%b2-%e0%a4%95%e0%a5%8d%e0%a4%b0%e0%a4%be%e0%a4%87%e0%a4%ae-%e0%a4%ac%e0%a5%8d%e0%a4%b0%e0%a4%be%e0%a4%82%e0%a4%9a-%e0%a4%95%e0%a4%be-%e0%a4%85%e0%a4%aa/",
+      "title": "भोपाल क्राइम ब्रांच का अपराधियों पर चौतरफा प्रहार: एनडीपीएस, आर्म्स, आबकारी, जुआ एवं सट्टा सहित विभिन्न अपराधों में 252 आरोपी गिरफ्तार।",
+      "category": "Excise enforcement",
+      "map_categories": [
+        "other"
+      ],
+      "reporting_unit": "MP Nagar"
+    },
+    {
+      "source_post_id": 5626,
+      "publication_date": "2026-12-29",
+      "source_url": "https://bhopal.mppolice.gov.in/%e0%a4%b8%e0%a4%a1%e0%a4%bc%e0%a4%95-%e0%a4%b8%e0%a5%81%e0%a4%b0%e0%a4%95%e0%a5%8d%e0%a4%b7%e0%a4%be-%e0%a4%9c%e0%a5%80%e0%a4%b5%e0%a4%a8-%e0%a4%b0%e0%a4%95%e0%a5%8d%e0%a4%b7%e0%a4%be-3/",
+      "title": "“सड़क सुरक्षा, जीवन रक्षा”",
+      "category": "Non-crime police update",
+      "map_categories": [],
+      "reporting_unit": "Bhopal Police"
+    },
     {
       "source_post_id": 5623,
       "publication_date": "2026-12-26",
