@@ -2,11 +2,13 @@ import copy
 import json
 import tempfile
 import unittest
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
 import requests
-from data.official_sources import load_snapshot, validate_snapshot, refresh_snapshot
+from urllib3 import HTTPResponse
+from data.official_sources import API, load_snapshot, official_get, validate_snapshot, refresh_snapshot
 from data.live_fetcher import LiveDataFetcher
 from data.public_records import get_verified_public_records
 from dashboard import generate_dashboard as generate_official_html, load_facilities
@@ -40,6 +42,11 @@ class OfficialDataTests(unittest.TestCase):
         for change in changes:
             p = copy.deepcopy(self.payload); change(p)
             with self.assertRaises(ValueError): validate_snapshot(p)
+
+    def test_temporary_server_error_is_retried(self):
+        replies = [HTTPResponse(body=BytesIO(), status=status, preload_content=False) for status in (500, 200)]
+        with patch('urllib3.connectionpool.HTTPConnectionPool._make_request', side_effect=replies), patch('time.sleep'):
+            self.assertEqual(official_get(API, timeout=1).status_code, 200)
 
     def test_missing_or_corrupt_snapshot_has_empty_state(self):
         with tempfile.TemporaryDirectory() as directory:

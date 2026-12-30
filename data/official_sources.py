@@ -9,6 +9,8 @@ from urllib.parse import urlparse
 import requests
 import certifi
 from bs4 import BeautifulSoup
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
 from .reviewed_facts import FACTS
 
 ROOT = Path(__file__).resolve().parent / 'official'
@@ -26,7 +28,13 @@ def _ca_bundle():
 
 def official_get(*args, **kwargs):
     """requests.get with certificate checking kept on, plus the pinned extra root."""
-    return requests.get(*args, verify=_ca_bundle(), **kwargs)
+    # The police site returns occasional 500s; one must not lose the whole night's refresh.
+    retry = Retry(total=4, backoff_factor=2, status_forcelist=(500, 502, 503, 504), raise_on_status=False)
+    with requests.Session() as session:
+        session.mount('https://', HTTPAdapter(max_retries=retry))
+        return session.get(*args, verify=_ca_bundle(), **kwargs)
+
+
 # Editorial summaries of reviewed source publications; no personal data is retained.
 REVIEWED = {
     5223: ('Women Safety Concerns', 'Hanumanganj', 'Police report arrests in an investigation concerning trafficking and kidnapping of girls.', 'hanumanganj-girl-protection-2025'),
